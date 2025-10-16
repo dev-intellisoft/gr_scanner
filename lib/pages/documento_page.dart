@@ -9,6 +9,7 @@ import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart
 import 'package:webcam_doc/models/massege_model.dart';
 import 'package:webcam_doc/services/web_socket_service.dart';
 import 'package:webcam_doc/utils/extrair_dados_de_patient.dart';
+import 'package:webcam_doc/widgets/StatusConectionWithWebSocket.dart';
 
 import '../shared/alert_dialog.dart';
 
@@ -23,7 +24,7 @@ class DocumentoPage extends StatefulWidget {
 class _DocumentoPageState extends State<DocumentoPage> {
   static const String _from = 'app_scanner';
 
-  final WebSocketService _webSocketService = WebSocketService();
+  final WebSocketService _webSocketService = WebSocketService(_from);
   StreamSubscription? _webSocketSubscription;
 
   List<CameraDescription> cameras = [];
@@ -128,24 +129,7 @@ class _DocumentoPageState extends State<DocumentoPage> {
         centerTitle: true,
         title: const Text('Scanner de Documentos', style: TextStyle(color: Colors.white),),
         actions: [
-          StreamBuilder<bool>(
-            stream: _webSocketService.connectionStatus, // Ouvindo o novo stream
-            initialData: _webSocketService.isConnected, // Estado inicial
-            builder: (context, snapshot) {
-              final isConnected = snapshot.data ?? false;
-              return Padding(
-                padding: const EdgeInsets.only(right: 16.0),
-                child: Tooltip(
-                  message: isConnected ? 'Conectado' : 'Desconectado',
-                  child: Icon(
-                    Icons.circle,
-                    color: isConnected ? Colors.green : Colors.red,
-                    size: 16,
-                  ),
-                ),
-              );
-            },
-          ),
+          Statusconectionwithwebsocket(webSocketService: _webSocketService, webSocketSubscription: _webSocketSubscription),
         ],
       ),
       body: Center(
@@ -280,21 +264,7 @@ class _DocumentoPageState extends State<DocumentoPage> {
       _webSocketService.sendMessage(message);
 
       debugPrint('Dados enviados via WebSocket: ${jsonEncode(message.toJson())}');
-      await AppAlertDialog.show(
-        context: context,
-        title: 'Sucesso!',
-        content: 'Os dados do documento foram extraídos e enviados.',
-        type: DialogType.success,
-        autoCloseDuration: const Duration(seconds: 5),
-        onConfirm: () {
-          if (mounted) {
-            setState(() {
-              imagem = null;
-            });
-          }
-        },
-      );
-
+      Future.delayed(const Duration(seconds: 1), () => Navigator.pop(context));
     } catch (e) {
       debugPrint('Erro ao processar a imagem: $e');
       if (mounted) {

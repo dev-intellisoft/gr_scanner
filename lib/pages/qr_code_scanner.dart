@@ -1,11 +1,10 @@
-import 'dart:convert';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:webcam_doc/models/massege_model.dart';
 import 'package:webcam_doc/services/web_socket_service.dart';
+import 'package:webcam_doc/widgets/StatusConectionWithWebSocket.dart';
 
 class QrScannerScreen extends StatefulWidget {
   const QrScannerScreen({super.key});
@@ -15,21 +14,29 @@ class QrScannerScreen extends StatefulWidget {
 }
 
 class _QrScannerScreenState extends State<QrScannerScreen> {
-  final WebSocketChannel channel = WebSocketChannel.connect(
-      Uri.parse('${dotenv.env['WEBSOCKET_URL_TEST']}/qr_scanner')
-  );
+  final WebSocketService _webSocketService = WebSocketService('qr_scanner');
+  StreamSubscription? _webSocketSubscription;
+
   final MobileScannerController cameraController = MobileScannerController(
     detectionSpeed: DetectionSpeed.normal,
     formats: [BarcodeFormat.qrCode]
   );
+
   @override
-  Widget build(BuildContext context) {
-    channel.stream.listen((message) {
-      var messageRead = jsonDecode(message);
-      if (messageRead['event'] == 'CUSTOM_EVENT' && messageRead['data'] == 'disconect') {
-        Navigator.pop(context);
+  void initState() {
+    super.initState();
+    _webSocketService.connect();
+    _webSocketSubscription = _webSocketService.messages.listen((message) {
+      if (message['event'] == 'CUSTOM_EVENT' && message['data'] == 'disconect') {
+        if (mounted) { // Garante que o widget ainda está na árvore antes de navegar.
+          Navigator.pop(context);
+        }
       }
     });
+  }
+
+  @override
+  Widget build(BuildContext context) {
 
     const double verticalOffser = -120;
     final scanWindow = Rect.fromCenter(
@@ -44,6 +51,9 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
         elevation: 0,
         centerTitle: true,
         title: const Text('Scanner de QR Code', style: TextStyle(color: Colors.white),),
+        actions: [
+          Statusconectionwithwebsocket(webSocketService: _webSocketService, webSocketSubscription: _webSocketSubscription),
+        ],
       ),
       backgroundColor: Colors.black,
       body: Stack(
@@ -52,12 +62,18 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
             controller: cameraController,
             scanWindow: scanWindow,
             onDetect: (barcode) {
+              cameraController.stop();
               final List<Barcode> barcodes = barcode.barcodes;
 
               if (barcodes.isNotEmpty) {
                 final String? code = barcodes.first.rawValue;
                 if (code != null) {
                   sendData(code);
+                  if (mounted) {
+                    Future.delayed(const Duration(seconds: 1), () => {
+                      Navigator.pop(context)
+                    });
+                  }
                 }
               }
             }
@@ -86,23 +102,22 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
     );
   }
 
-  @override
-  void dispose() {
-    cameraController.dispose();
-    super.dispose();
-  }
-
   void sendData(String data) {
     var message = MassegeModel(
         to: 'attendance_page',
         from: 'qr_scanner_screen',
         event: 'CUSTOM_EVENT',
         data: data,
-    ).toJson();
-
-    channel.sink.add(
-      jsonEncode(message),
     );
+    _webSocketService.sendMessage(message);
+  }
+
+  @override
+  void dispose() {
+    _webSocketSubscription?.cancel();
+    _webSocketService.dispose();
+    cameraController.dispose();
+    super.dispose();
   }
 }
 

@@ -1,23 +1,24 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:webcam_doc/pages/documento_page.dart';
 import 'package:webcam_doc/pages/qr_code_scanner.dart';
+import 'package:webcam_doc/services/web_socket_service.dart';
+
+import '../widgets/StatusConectionWithWebSocket.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final _channel = WebSocketChannel.connect(
-        Uri.parse('${dotenv.env['WEBSOCKET_URL_TEST']}/home_page')
-    );
-
-    _channel.stream.listen((message) {
-      var massege = jsonDecode(message);
-      if (massege['event'] == 'QR-CODE-SCAN') {
+    final WebSocketService webSocketService = WebSocketService('home_page');
+    StreamSubscription? webSocketSubscription;
+    webSocketService.connect();
+    webSocketService.messages.listen((message) {
+      var response = jsonDecode(json.encode(message));
+      if (response['event'] == 'QR-CODE-SCAN') {
         Navigator.push(
           context,
           MaterialPageRoute(
@@ -25,7 +26,7 @@ class HomePage extends StatelessWidget {
             fullscreenDialog: true,
           ),
         );
-      } else if (massege['event'] == 'SCANNER-DOCUMENTO') {
+      } else if (response['event'] == 'SCANNER-DOCUMENTO') {
         Navigator.push(
           context,
           MaterialPageRoute(
@@ -42,6 +43,9 @@ class HomePage extends StatelessWidget {
         backgroundColor: Theme.of(context).primaryColor,
         elevation: 0,
         centerTitle: true,
+        actions: [
+          Statusconectionwithwebsocket(webSocketService: webSocketService, webSocketSubscription: webSocketSubscription),
+        ]
       ),
       body: Center(
         child: Column(
