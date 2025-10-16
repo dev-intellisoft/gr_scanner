@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:webcam_doc/pages/documento_page.dart';
-import 'package:webcam_doc/pages/qr_scanner_screen.dart';
+import 'package:webcam_doc/pages/qr_code_scanner.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -17,11 +17,19 @@ class HomePage extends StatelessWidget {
 
     _channel.stream.listen((message) {
       var massege = jsonDecode(message);
-      if (massege['event'] == 'CUSTOM_EVENT') {
+      if (massege['event'] == 'QR-CODE-SCAN') {
         Navigator.push(
           context,
           MaterialPageRoute(
             builder: (context) => const QrScannerScreen(),
+            fullscreenDialog: true,
+          ),
+        );
+      } else if (massege['event'] == 'SCANNER-DOCUMENTO') {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const DocumentoPage(),
             fullscreenDialog: true,
           ),
         );

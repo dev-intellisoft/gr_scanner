@@ -41,10 +41,9 @@ class _DocumentoPageState extends State<DocumentoPage> {
     await _loadCameras();
 
     _webSocketService.connect();
-    _webSocketSubscription = _webSocketService.messages.listen((data) {
-      if (data['event'] == 'CUSTOM_EVENT') {
-        to = data['from'];
-        if (!_isScanning) tirarFoto();
+    Future.delayed(const Duration(seconds: 3), () {
+      if (!_isScanning){
+        tirarFoto();
       }
     });
   }
@@ -273,10 +272,9 @@ class _DocumentoPageState extends State<DocumentoPage> {
 
       final MassegeModel message = MassegeModel(
         from: _from,
-        to: to ?? 'app_server',
-        data: 'dadosPaciente',
+        to: 'patient_add_page', // to ?? 'patient_add_page',
         event: 'CUSTOM_EVENT',
-        patient: dadosPaciente,
+        data: jsonEncode(dadosPaciente.toJson()),
       );
 
       _webSocketService.sendMessage(message);

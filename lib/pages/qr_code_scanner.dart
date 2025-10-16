@@ -5,8 +5,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:webcam_doc/models/massege_model.dart';
-import 'package:webcam_doc/models/patient_model.dart';
-import 'package:webcam_doc/utils/convert_date.dart';
+import 'package:webcam_doc/services/web_socket_service.dart';
 
 class QrScannerScreen extends StatefulWidget {
   const QrScannerScreen({super.key});
@@ -17,7 +16,7 @@ class QrScannerScreen extends StatefulWidget {
 
 class _QrScannerScreenState extends State<QrScannerScreen> {
   final WebSocketChannel channel = WebSocketChannel.connect(
-      Uri.parse('${dotenv.env['WEBSOCKET_URL_TEST']}/qr_scanner_screen')
+      Uri.parse('${dotenv.env['WEBSOCKET_URL_TEST']}/qr_scanner')
   );
   final MobileScannerController cameraController = MobileScannerController(
     detectionSpeed: DetectionSpeed.normal,
@@ -94,22 +93,15 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
   }
 
   void sendData(String data) {
-    final Map<String, dynamic> patient = json.decode(data);
     var message = MassegeModel(
         to: 'attendance_page',
         from: 'qr_scanner_screen',
         event: 'CUSTOM_EVENT',
-        data: 'informações para o atendimento',
-        patient: PatientModel(
-            name: patient['nome'],
-            cpf: patient['cpf'],
-            birthDate: patient['data_nasc'] != null ? ConvertDate.convertDateToDateTime(patient['data_nasc']) : DateTime.now(),
-            posibilities: patient['posibilities'] ?? []
-        )
+        data: data,
     ).toJson();
 
     channel.sink.add(
-      json.encode(message),
+      jsonEncode(message),
     );
   }
 }

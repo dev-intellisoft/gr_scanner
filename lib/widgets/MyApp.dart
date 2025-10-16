@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:webcam_doc/pages/documento_page.dart';
 import 'package:webcam_doc/pages/home_page.dart';
-import 'package:webcam_doc/pages/qr_scanner_screen.dart';
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -14,6 +12,7 @@ class MyApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue.shade800),
       ),
+      debugShowCheckedModeBanner: false,
       home: Scaffold(
         body: const HomePage(),
       ),
