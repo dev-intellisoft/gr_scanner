@@ -94,6 +94,15 @@ class WebSocketService {
     }
   }
 
+  void disconnect() {
+    _channelSubscription?.cancel();
+    _channel?.sink.close();
+    _messageController.close();
+    _connectionStatusController.close();
+    _isConnected = false;
+    debugPrint("WebSocketService foi desconectado.");
+  }
+
   void dispose() {
     _channelSubscription?.cancel();
     _channel?.sink.close();

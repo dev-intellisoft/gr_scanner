@@ -1,124 +1,15 @@
-import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
-import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
-import 'package:webcam_doc/models/massege_model.dart';
-import 'package:webcam_doc/services/web_socket_service.dart';
-import 'package:webcam_doc/utils/extrair_dados_de_patient.dart';
+import 'package:get/get.dart';
+import 'package:webcam_doc/controllers/documento_controller.dart';
 import 'package:webcam_doc/widgets/StatusConectionWithWebSocket.dart';
 
-import '../shared/alert_dialog.dart';
-
-
-class DocumentoPage extends StatefulWidget {
+class DocumentoPage extends GetView<DocumentoController> {
   const DocumentoPage({super.key});
 
   @override
-  State<DocumentoPage> createState() => _DocumentoPageState();
-}
-
-class _DocumentoPageState extends State<DocumentoPage> {
-  static const String _from = 'app_scanner';
-
-  final WebSocketService _webSocketService = WebSocketService(_from);
-  StreamSubscription? _webSocketSubscription;
-
-  List<CameraDescription> cameras = [];
-  CameraController? controller;
-  XFile? imagem;
-  Size? size;
-  String? textoExtraido;
-
-  String? to;
-  String? from;
-
-  bool _isScanning = false;
-
-  _init() async {
-    await _loadCameras();
-
-    _webSocketService.connect();
-    Future.delayed(const Duration(seconds: 3), () {
-      if (!_isScanning){
-        tirarFoto();
-      }
-    });
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _init();
-  }
-
-  _loadCameras() async {
-    try {
-      cameras = await availableCameras();
-      if (cameras.isNotEmpty){
-        _startCamera();
-      } else {
-        debugPrint('Nenhuma câmera disponível');
-      }
-    } on CameraException catch (error) {
-      debugPrint('Erro ao carregar a câmera: ${error.toString()}');
-      if (mounted) {
-        AppAlertDialog.show(
-          context: context,
-          title: 'Erro na Câmera',
-          content: 'Não foi possível iniciar a câmera. Por favor, verifique as permissões do aplicativo e tente novamente.',
-          type: DialogType.error,
-          autoCloseDuration: Duration(seconds: 2),
-        );
-      }
-      return;
-    }
-  }
-
-  _startCamera() {
-    _previewCamera(cameras.first);
-  }
-
-  _previewCamera(CameraDescription camera) async {
-    if(controller != null) {
-      await controller!.dispose();
-    }
-    final CameraController cameraController = CameraController(
-      camera,
-      ResolutionPreset.ultraHigh,
-      enableAudio: false,
-      imageFormatGroup: ImageFormatGroup.jpeg,
-    );
-
-    controller = cameraController;
-
-    try {
-      await cameraController.initialize();
-    } on CameraException catch (error) {
-      debugPrint('Erro ao inicializar câmera: ${error.description}');
-      if (mounted) {
-        AppAlertDialog.show(
-          context: context,
-          title: 'Erro na Câmera',
-          content: 'Não foi possível iniciar a câmera. Por favor, verifique as permissões do aplicativo e tente novamente.',
-          type: DialogType.error,
-          autoCloseDuration: Duration(seconds: 5),);
-      }
-      return;
-    }
-
-    if (mounted) {
-      setState(() {});
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    size = MediaQuery.of(context).size;
-
     return Scaffold(
       appBar: AppBar(
         systemOverlayStyle: const SystemUiOverlayStyle(
@@ -129,32 +20,38 @@ class _DocumentoPageState extends State<DocumentoPage> {
         centerTitle: true,
         title: const Text('Scanner de Documentos', style: TextStyle(color: Colors.white),),
         actions: [
-          Statusconectionwithwebsocket(webSocketService: _webSocketService, webSocketSubscription: _webSocketSubscription),
+          Statusconectionwithwebsocket(
+            webSocketService: controller.webSocketService,
+            webSocketSubscription: controller.webSocketSubscription
+          ),
         ],
       ),
       body: Center(
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            _cameraPreviewWidget(),
-            if (_isScanning) _buildScanningOverlay(),
-          ],
-        ),
+        child: Obx(() {
+          return Stack(
+            alignment: Alignment.center,
+            children: [
+              _cameraPreviewWidget(controller),
+              if (controller.isScanning.value) _buildScanningOverlay(controller),
+            ],
+          );
+        })
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _isScanning ? null : tirarFoto,
-        backgroundColor: _isScanning ? Colors.grey : Theme.of(context).primaryColor,
-        child: _isScanning
+      floatingActionButton: Obx(() => FloatingActionButton(
+        onPressed: null,
+        // onPressed: controller.isScanning.value ? null : tirarFoto,
+        backgroundColor: controller.isScanning.value ? Colors.grey : Theme.of(context).primaryColor,
+        child: controller.isScanning.value
             ? const CircularProgressIndicator(
           valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
         )
             : const Icon(Icons.camera_alt, color: Colors.white),
-      ),
+      )),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
     );
   }
 
-  Widget _buildScanningOverlay() {
+  Widget _buildScanningOverlay(DocumentoController controller) {
     return Container(
       color: Colors.black.withOpacity(0.5),
       child: Center(
@@ -166,7 +63,7 @@ class _DocumentoPageState extends State<DocumentoPage> {
             ),
             const SizedBox(height: 20),
             Text(
-              imagem == null
+              controller.imagem.value == null
                   ? 'Capturando imagem...'
                   : 'Processando e extraindo dados...',
               style: const TextStyle(
@@ -181,116 +78,11 @@ class _DocumentoPageState extends State<DocumentoPage> {
     );
   }
 
-  Widget _cameraPreviewWidget() {
-    final cameraController = controller;
-    if (cameraController == null || !cameraController.value.isInitialized) {
+  Widget _cameraPreviewWidget(DocumentoController controller) {
+    if (!controller.isCameraInitialized.value || controller.controller.value == null) {
       return const Center(child: CircularProgressIndicator());
     } else {
-      return CameraPreview(controller!);
+      return CameraPreview(controller.controller.value!);
     }
-  }
-
-  Future<void> tirarFoto() async {
-    if (_isScanning) return;
-
-    CameraController? cameraController = controller;
-
-    if (cameraController != null && cameraController.value.isInitialized) {
-      if (cameraController.value.isTakingPicture) {
-        return;
-      }
-
-      setState(() {
-        _isScanning = true;
-        imagem = null;
-        textoExtraido = null;
-      });
-
-      try {
-        XFile file = await cameraController.takePicture();
-
-        if (mounted) {
-          setState(() {
-          imagem = file;
-          });
-        }
-
-        await processarImagem(file);
-      } on CameraException catch (e) {
-        debugPrint('Erro ao tirar foto: ${e.description}');
-        if (mounted) {
-          // Chamada ao novo diálogo com opção de tentar novamente
-          AppAlertDialog.show(
-            context: context,
-            title: 'Erro na Captura',
-            content: 'Ocorreu um problema ao capturar a imagem. Por favor, tente novamente.',
-            type: DialogType.error,
-          );
-        }
-        if (mounted) {
-          setState(() {
-            _isScanning = false;
-            imagem = null;
-          });
-        }
-      }
-    }
-  }
-
-  Future<void> processarImagem(XFile file) async {
-    final InputImage inputImage = InputImage.fromFile(File(file.path));
-    final textRecognizer = TextRecognizer();
-
-    try {
-      final RecognizedText recognizedText = await textRecognizer.processImage(
-        inputImage,
-      );
-
-      final dadosPaciente = ExtrairDadosDePatient.analisarTextoParaPaciente(recognizedText);
-
-      if (mounted) {
-        setState(() {
-          textoExtraido = recognizedText.text;
-        });
-      }
-
-      final MassegeModel message = MassegeModel(
-        from: _from,
-        to: 'patient_add_page', // to ?? 'patient_add_page',
-        event: 'CUSTOM_EVENT',
-        data: jsonEncode(dadosPaciente.toJson()),
-      );
-
-      _webSocketService.sendMessage(message);
-
-      debugPrint('Dados enviados via WebSocket: ${jsonEncode(message.toJson())}');
-      Future.delayed(const Duration(seconds: 1), () => Navigator.pop(context));
-    } catch (e) {
-      debugPrint('Erro ao processar a imagem: $e');
-      if (mounted) {
-        await AppAlertDialog.show(
-          context: context,
-          title: 'Erro no Processamento',
-          content: 'Não foi possível extrair os dados. Tente uma imagem mais nítida.',
-          type: DialogType.error,
-          autoCloseDuration: Duration(seconds: 5),
-        );
-      }
-    } finally {
-      await textRecognizer.close();
-      if (mounted) {
-        setState(() {
-          _isScanning = false;
-        });
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _webSocketSubscription?.cancel();
-    _webSocketService.dispose();
-    controller?.dispose();
-    super.dispose();
   }
 }
