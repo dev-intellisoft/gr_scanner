@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:get/get.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -30,7 +31,6 @@ class QrScannerController extends GetxController {
 
   void _connectAndListen() {
     webSocketService.connect();
-    print('aquiiiiii');
     webSocketSubscription = webSocketService.messages.listen((message) {
       if (message['event'] == 'CUSTOM_EVENT' && message['data'] == 'disconect') {
         Get.back();
@@ -50,12 +50,12 @@ class QrScannerController extends GetxController {
     }
   }
 
-  void _sendData(String data) {
+  void _sendData(String code) {
     var message = MassegeModel(
       to: 'attendance_page',
       from: 'qr_scanner_screen',
       event: 'CUSTOM_EVENT',
-      data: data,
+      data: code,
     );
     webSocketService.sendMessage(message);
   }

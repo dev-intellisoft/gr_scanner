@@ -4,7 +4,7 @@ class MassegeModel {
   String to;
   String from;
   String event;
-  String data;
+  dynamic data;
 
   MassegeModel({required this.to, required this.from, required this.event,required this.data});
 
