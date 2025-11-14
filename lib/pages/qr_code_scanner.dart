@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:webcam_doc/controllers/qr_scanner_controller.dart';
-import 'package:webcam_doc/widgets/StatusConectionWithWebSocket.dart';
 
 class QrScannerScreen extends GetView<QrScannerController> {
   const QrScannerScreen({super.key});
@@ -24,10 +23,10 @@ class QrScannerScreen extends GetView<QrScannerController> {
         centerTitle: true,
         title: const Text('Scanner de QR Code', style: TextStyle(color: Colors.white),),
         actions: [
-          Statusconectionwithwebsocket(
-            webSocketService: controller.webSocketService,
-            webSocketSubscription: controller.webSocketSubscription,
-          ),
+          // Statusconectionwithwebsocket(
+          //   webSocketService: controller.ws.,
+          //   webSocketSubscription: controller.webSocketSubscription,
+          // ),
         ],
         leading: IconButton(
             onPressed: () => Get.back(),

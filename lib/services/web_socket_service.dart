@@ -7,6 +7,7 @@ import 'package:webcam_doc/models/massege_model.dart';
 
 class WebSocketService {
   final String _from;
+  late String _to;
 
   WebSocketService(this._from);
 
@@ -64,6 +65,7 @@ class WebSocketService {
 
     debugPrint("Mensagem recebida no serviço: $message");
     final data = jsonDecode(message) as Map<String, dynamic>;
+    _to = data['to'] ?? '';
     _messageController.add(data); // Adiciona a mensagem ao stream para a UI
   }
 

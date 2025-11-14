@@ -20,10 +20,10 @@ class DocumentoPage extends GetView<DocumentoController> {
         centerTitle: true,
         title: const Text('Scanner de Documentos', style: TextStyle(color: Colors.white),),
         actions: [
-          Statusconectionwithwebsocket(
-            webSocketService: controller.webSocketService,
-            webSocketSubscription: controller.webSocketSubscription
-          ),
+          // Statusconectionwithwebsocket(
+          //   webSocketService: controller.webSocketService,
+          //   webSocketSubscription: controller.webSocketSubscription
+          // ),
         ],
       ),
       body: Center(

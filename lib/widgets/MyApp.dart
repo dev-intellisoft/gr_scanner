@@ -21,13 +21,13 @@ class MyApp extends StatelessWidget {
       ),
       debugShowCheckedModeBanner: false,
       home: Scaffold(
-        body: const HomePage(),
+        body: HomePage(),
       ),
       initialRoute: '/home',
       getPages: [
         GetPage(
           name: '/home',
-          page: () => const HomePage(),
+          page: () => HomePage(),
           binding: HomeBinding(),
         ),
         GetPage(

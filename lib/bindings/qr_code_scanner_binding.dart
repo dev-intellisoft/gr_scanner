@@ -7,5 +7,4 @@ class QrCodeScannerBinding extends Bindings {
   void dependencies() {
     Get.lazyPut<QrScannerController>(() => QrScannerController());
   }
-
 }

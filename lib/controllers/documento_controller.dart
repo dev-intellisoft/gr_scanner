@@ -6,15 +6,12 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+import 'package:webcam_doc/controllers/web_socket_controller.dart';
 
 import '../models/massege_model.dart';
-import '../services/web_socket_service.dart';
 import '../utils/extrair_dados_de_patient.dart';
 
 class DocumentoController extends GetxController {
-  final WebSocketService webSocketService = WebSocketService('app_scanner');
-  StreamSubscription? webSocketSubscription;
-
   RxList<CameraDescription> cameras = <CameraDescription>[].obs;
   Rx<CameraController?> controller = Rx<CameraController?>(null);
   Rx<XFile?> imagem = Rx<XFile?>(null);
@@ -25,6 +22,9 @@ class DocumentoController extends GetxController {
   String? to;
   String? from;
 
+  late final WebSocketController ws;
+  StreamSubscription? webSocketSubscription;
+
   @override
   void onInit() {
     super.onInit();
@@ -34,14 +34,14 @@ class DocumentoController extends GetxController {
   @override
   void onClose() {
     webSocketSubscription?.cancel();
-    webSocketService.dispose();
+    ws.dispose();
     controller.value?.dispose();
     super.onClose();
   }
 
   Future<void> _init() async {
     await _loadCameras();
-    webSocketService.connect();
+    ws = Get.find<WebSocketController>();
     Future.delayed(const Duration(seconds: 3), () {
       if (!isScanning.value) {
         tirarFoto();
@@ -128,13 +128,13 @@ class DocumentoController extends GetxController {
       textoExtraido.value = recognizedText.text;
 
       final message = MassegeModel(
-        from: 'app_scanner',
+        from: ws.deviceName,
         to: 'patient_add_page', // to ?? 'patient_add_page',
         event: 'CUSTOM_EVENT',
         data: jsonEncode(dadosPaciente),
       );
 
-      webSocketService.sendMessage(message);
+      ws.sendMessage(message);
       debugPrint(
         'Dados enviados via WebSocket: ${jsonEncode(message.toJson())}',
       );

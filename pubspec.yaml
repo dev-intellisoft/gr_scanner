@@ -42,6 +42,7 @@ dependencies:
   flutter_dotenv: ^5.2.1
   mobile_scanner: ^7.1.2
   get: ^4.7.2
+  device_info_plus: ^12.2.0
 
 dev_dependencies:
   flutter_test:

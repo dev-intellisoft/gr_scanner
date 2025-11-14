@@ -1,12 +1,11 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:webcam_doc/services/web_socket_service.dart';
+import 'package:webcam_doc/controllers/web_socket_controller.dart';
 
 class HomePageController extends GetxController {
-  final WebSocketService webSocketService = WebSocketService('home_page');
+  late final WebSocketController ws;
   StreamSubscription? webSocketSubscription;
 
   @override
@@ -16,23 +15,20 @@ class HomePageController extends GetxController {
   }
 
   void _connectAndListen() {
-    webSocketService.connect();
-    webSocketSubscription = webSocketService.messages.listen((dynamic message) {
+    ws = Get.find<WebSocketController>();
+    webSocketSubscription = ws.messages.listen((dynamic message) {
       if (message == null) return;
       try {
-        Map<String, dynamic> response;
-        if (message is String) {
-          response = jsonDecode(message);
-        } else if (message is Map) {
-          response = Map<String, dynamic>.from(message);
-        } else {
-          debugPrint('Mensagem inválida recebida: $message');
-          return;
-        }
-        final String? event = response['event'];
+        List<Map<String, dynamic>> response = message;
+        var data = response.firstWhere((element) => element.containsKey("to") &&
+          (element.containsValue("QR-CODE-SCAN") || element.containsValue("SCANNER-DOCUMENTO")));
+        print(data);
+        final String? event = data['event'];
         if (event == 'QR-CODE-SCAN') {
+          ws.messages.clear();
           Get.toNamed('/qr-code-scanner');
         } else if (event == 'SCANNER-DOCUMENTO') {
+          ws.messages.clear();
           Get.toNamed('/documento');
         }
       } catch (e) {
@@ -41,7 +37,6 @@ class HomePageController extends GetxController {
     });
   }
 
-  // Métodos para navegação manual (acionados pelos botões)
   void goToDocumentoPage() {
     Get.toNamed('/documento');
   }
@@ -50,11 +45,9 @@ class HomePageController extends GetxController {
     Get.toNamed('/qr-code-scanner');
   }
 
-  // chamado quando o controller é removido da memória
   @override
   void onClose() {
-    webSocketSubscription?.cancel(); // Cancela a inscrição para evitar memory leaks
-    webSocketService.disconnect(); // Desconecta o WebSocket
+    webSocketSubscription?.cancel();
     super.onClose();
   }
 }

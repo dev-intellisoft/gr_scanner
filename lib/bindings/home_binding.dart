@@ -1,4 +1,5 @@
 import 'package:get/get.dart';
+import 'package:webcam_doc/controllers/web_socket_controller.dart';
 
 import '../controllers/home_page_controller.dart';
 

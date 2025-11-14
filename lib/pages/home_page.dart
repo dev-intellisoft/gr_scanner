@@ -2,14 +2,18 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:webcam_doc/controllers/home_page_controller.dart';
+import 'package:webcam_doc/controllers/web_socket_controller.dart';
 
 import '../widgets/StatusConectionWithWebSocket.dart';
 
 class HomePage extends GetView<HomePageController> {
-  const HomePage({super.key});
+  HomePage({super.key});
+
+  final wsController = Get.find<WebSocketController>();
 
   @override
   Widget build(BuildContext context) {
+    wsController.reconnect();
     return Scaffold( // Adicionado Scaffold para uma estrutura de página adequada
       appBar: AppBar(
         title: const Text('Tela Principal', style: TextStyle(color: Colors.white),),
@@ -17,7 +21,7 @@ class HomePage extends GetView<HomePageController> {
         elevation: 0,
         centerTitle: true,
         actions: [
-          Statusconectionwithwebsocket(webSocketService: controller.webSocketService, webSocketSubscription: controller.webSocketSubscription),
+          // Statusconectionwithwebsocket(webSocketService: controller.webSocketService, webSocketSubscription: controller.webSocketSubscription),
         ]
       ),
       body: Center(
