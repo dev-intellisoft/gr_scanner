@@ -1,60 +1,64 @@
 import 'dart:async';
-import 'dart:convert';
-
-import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:webcam_doc/controllers/web_socket_controller.dart';
-
-import '../models/massege_model.dart';
-import '../services/web_socket_service.dart';
+import 'package:webcam_doc/models/massege_model.dart';
 
 class QrScannerController extends GetxController {
   final MobileScannerController cameraController = MobileScannerController(
     detectionSpeed: DetectionSpeed.normal,
     formats: [BarcodeFormat.qrCode],
   );
+
   late final WebSocketController ws;
-  StreamSubscription? webSocketSubscription;
+  StreamSubscription? sub;
 
   @override
   void onInit() {
     super.onInit();
-    _connectAndListen();
+    ws = Get.find<WebSocketController>();
+    _listenWebSocket();
   }
 
   @override
   void onClose() {
-    webSocketSubscription?.cancel();
-    ws.dispose();
+    sub?.cancel();
     cameraController.dispose();
     super.onClose();
   }
 
-  void _connectAndListen() {
-    ws = Get.find<WebSocketController>();
-    webSocketSubscription = ws.messages.listen((dynamic message) {
-      if (message == null) return;
+  void _listenWebSocket() {
+    sub = ws.messages.listen((raw) {
 
-      try {
-        List<Map<String, dynamic>> response = message;
-        var data = response.firstWhere((element) => element.containsKey("to")
-          && ((element.containsValue("CUSTOM_EVENT") || element.containsValue("CUSTOM_EVENT"))));
-        if (data['event'] == 'CUSTOM_EVENT' && data['data'] == 'disconect') {
-          Get.back();
+      if (raw is List) {
+        for (var item in raw) {
+          if (item is Map<String, dynamic>) _process(item);
         }
-      } catch (e) {
-        debugPrint('Erro ao processar a mensagem: $e');
+        return;
+      }
+
+      if (raw is Map<String, dynamic>) {
+        _process(raw as Map<String, dynamic>);
       }
     });
   }
 
+  void _process(Map<String, dynamic> event) {
+    if (event['event'] == 'CUSTOM_EVENT' &&
+        event['data'] == 'disconect' &&
+        event['to'] == ws.deviceName)
+    {
+      Get.back();
+    }
+  }
+
   void onQRCodeDetected(BarcodeCapture barcode) {
-    cameraController.stop(); // Para a câmera para evitar múltiplas leituras
+    cameraController.stop();
     final String? code = barcode.barcodes.first.rawValue;
 
     if (code != null) {
       _sendData(code);
+
       Future.delayed(const Duration(seconds: 1), () {
         Get.back();
       });

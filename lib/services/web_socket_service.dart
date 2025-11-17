@@ -1,47 +1,52 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:webcam_doc/models/massege_model.dart';
 
 class WebSocketService {
   final String _from;
-  late String _to;
-
-  WebSocketService(this._from);
 
   WebSocketChannel? _channel;
   StreamSubscription? _channelSubscription;
-  final StreamController<Map<String, dynamic>> _messageController = StreamController.broadcast();
-  final StreamController<bool> _connectionStatusController = StreamController.broadcast();
-  Stream<bool> get connectionStatus => _connectionStatusController.stream;
-  bool _isConnected = false;
 
-  // Stream para que a UI possa ouvir as mensagens recebidas
-  Stream<Map<String, dynamic>> get messages => _messageController.stream;
+  bool _disposed = false;
+  bool _isConnected = false;
   bool get isConnected => _isConnected;
 
-  void _updateConnectionStatus(bool status) {
-    if (_isConnected == status) return;
+  /// evita múltiplas reconexões paralelas
+  bool _reconnecting = false;
 
-    _isConnected = status;
-    _connectionStatusController.add(status); // Notifica a UI sobre a mudança
-    debugPrint("Status da conexão WebSocket atualizado para: $status");
-  }
+  /// STREAMS
+  final StreamController<dynamic> _messageController =
+  StreamController<dynamic>.broadcast();
+
+  final StreamController<bool> _connectionStatusController =
+  StreamController<bool>.broadcast();
+
+  Stream<dynamic> get messages => _messageController.stream;
+  Stream<bool> get connectionStatus => _connectionStatusController.stream;
+
+  WebSocketService(this._from);
 
   void connect() {
-    // Evita múltiplas conexões simultâneas
-    if (_isConnected && _channel != null) {
-      debugPrint("WebSocket já está conectado.");
+    if (_disposed) {
+      debugPrint("Tentativa de conectar após dispose — bloqueado.");
       return;
     }
-    debugPrint("Tentando conectar ao WebSocket...");
+
+    if (_isConnected) {
+      debugPrint("WS já está conectado. Ignorando.");
+      return;
+    }
+
+    final url = "${dotenv.env['WEBSOCKET_URL_TEST']}/ws/$_from";
+    debugPrint("Conectando ao WebSocket: $url");
+
     try {
       _channelSubscription?.cancel();
-      _channel = WebSocketChannel.connect(
-        Uri.parse('${dotenv.env['WEBSOCKET_URL_TEST']}/$_from'),
-      );
+      _channel = WebSocketChannel.connect(Uri.parse(url));
 
       _channelSubscription = _channel!.stream.listen(
         _onMessage,
@@ -49,67 +54,117 @@ class WebSocketService {
         onDone: _onDone,
         cancelOnError: true,
       );
+      _updateConnectionStatus(true);
     } catch (e) {
-      debugPrint("Falha ao tentar conectar ao WebSocket: $e");
+      debugPrint("Falha ao conectar WebSocket: $e");
       _updateConnectionStatus(false);
-      _reconnect();
+      _scheduleReconnect();
     }
   }
 
-  void _onMessage(dynamic message) {
-    // Se não estávamos conectados, a primeira mensagem confirma a conexão.
-    if (!_isConnected) {
-      _updateConnectionStatus(true);
-      debugPrint("Conexão WebSocket confirmada ao receber a primeira mensagem.");
-    }
+  void _onMessage(dynamic rawMessage) {
+    try {
+      if (!_isConnected) {
+        _updateConnectionStatus(true);
+      }
 
-    debugPrint("Mensagem recebida no serviço: $message");
-    final data = jsonDecode(message) as Map<String, dynamic>;
-    _to = data['to'] ?? '';
-    _messageController.add(data); // Adiciona a mensagem ao stream para a UI
+      debugPrint("WS Recebido: $rawMessage");
+
+      final decoded = jsonDecode(rawMessage);
+
+      if (decoded is List) {
+        for (var event in decoded) {
+          if (event is Map<String, dynamic>) {
+            _messageController.add(event);
+          }
+        }
+        return;
+      }
+
+      if (decoded is Map<String, dynamic>) {
+        _messageController.add(decoded);
+        return;
+      }
+
+      debugPrint("Mensagem ignorada (formato inesperado).");
+
+    } catch (e) {
+      debugPrint("Erro ao decodificar mensagem WS: $e");
+    }
+  }
+
+  void _updateConnectionStatus(bool newStatus) {
+    if (_isConnected == newStatus) return;
+
+    _isConnected = newStatus;
+    _connectionStatusController.add(newStatus);
+
+    debugPrint("🔄 WS Status -> $newStatus");
   }
 
   void _onError(error) {
     debugPrint("Erro no WebSocket: $error");
+
     _updateConnectionStatus(false);
-    _reconnect();
+    _scheduleReconnect();
   }
 
   void _onDone() {
-    debugPrint("WebSocket desconectado. Tentando reconectar...");
+    debugPrint("WebSocket encerrado");
+
     _updateConnectionStatus(false);
-    _reconnect();
+    _scheduleReconnect();
   }
 
-  void _reconnect() {
-    debugPrint("Agendando reconexão em 5 segundos...");
-    Future.delayed(const Duration(seconds: 5), connect);
+ void _scheduleReconnect() {
+    if (_disposed || _reconnecting) return;
+
+    _reconnecting = true;
+
+    debugPrint("Tentando reconectar em 5s...");
+    Future.delayed(const Duration(seconds: 5), () {
+      _reconnecting = false;
+
+      if (!_disposed && !_isConnected) {
+        debugPrint("Reconectando...");
+        connect();
+      }
+    });
   }
 
   void sendMessage(MassegeModel message) {
-    if (_isConnected && _channel != null) {
-      final jsonMessage = jsonEncode(message.toJson());
-      _channel!.sink.add(jsonMessage);
-      debugPrint('Dados enviados via WebSocket: $jsonMessage');
-    } else {
-      debugPrint('Não foi possível enviar a mensagem: WebSocket não conectado.');
+    if (!_isConnected || _channel == null) {
+      debugPrint("WS desconectado — não é possível enviar a mensagem");
+      return;
+    }
+
+    try {
+      final jsonMsg = jsonEncode(message.toJson());
+      _channel!.sink.add(jsonMsg);
+
+      debugPrint("WS Enviado: $jsonMsg");
+
+    } catch (e) {
+      debugPrint("Falha ao enviar mensagem WS: $e");
     }
   }
 
   void disconnect() {
     _channelSubscription?.cancel();
     _channel?.sink.close();
-    _messageController.close();
-    _connectionStatusController.close();
-    _isConnected = false;
-    debugPrint("WebSocketService foi desconectado.");
+    _updateConnectionStatus(false);
+    debugPrint("WS desconectado manualmente");
   }
 
   void dispose() {
+    _disposed = true;
     _channelSubscription?.cancel();
     _channel?.sink.close();
-    _messageController.close();
-    _isConnected = false;
-    debugPrint("WebSocketService foi descartado.");
+    try {
+      _messageController.close();
+      _connectionStatusController.close();
+    } catch (_) {}
+    _updateConnectionStatus(false);
+    debugPrint("WebSocketService totalmente descartado");
   }
 }

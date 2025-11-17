@@ -3,7 +3,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:webcam_doc/controllers/documento_controller.dart';
-import 'package:webcam_doc/widgets/StatusConectionWithWebSocket.dart';
+import 'package:webcam_doc/widgets/status_conection_with_websocket.dart';
 
 class DocumentoPage extends GetView<DocumentoController> {
   const DocumentoPage({super.key});
@@ -20,10 +20,7 @@ class DocumentoPage extends GetView<DocumentoController> {
         centerTitle: true,
         title: const Text('Scanner de Documentos', style: TextStyle(color: Colors.white),),
         actions: [
-          // Statusconectionwithwebsocket(
-          //   webSocketService: controller.webSocketService,
-          //   webSocketSubscription: controller.webSocketSubscription
-          // ),
+          StatusConnectionWithWebSocket(),
         ],
       ),
       body: Center(
@@ -45,7 +42,7 @@ class DocumentoPage extends GetView<DocumentoController> {
             ? const CircularProgressIndicator(
           valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
         )
-            : const Icon(Icons.camera_alt, color: Colors.white),
+            : IconButton(color: Colors.white, onPressed: controller.tirarFoto, icon: Icon(Icons.camera_alt),),
       )),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
     );

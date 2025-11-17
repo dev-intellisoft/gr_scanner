@@ -10,10 +10,9 @@ import 'controllers/web_socket_controller.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final String deviceName = await getDeviceName();
-
-  Get.put(WebSocketController(deviceName), permanent: true);
   await dotenv.load(fileName: ".env");
+  final String deviceName = await getDeviceName();
+  Get.put(WebSocketController(deviceName), permanent: true);
   runApp(const MyApp());
 }
 

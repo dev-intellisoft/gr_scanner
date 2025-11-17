@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:webcam_doc/controllers/home_page_controller.dart';
 import 'package:webcam_doc/controllers/web_socket_controller.dart';
-
-import '../widgets/StatusConectionWithWebSocket.dart';
+import 'package:webcam_doc/widgets/status_conection_with_websocket.dart';
 
 class HomePage extends GetView<HomePageController> {
   HomePage({super.key});
@@ -13,7 +12,6 @@ class HomePage extends GetView<HomePageController> {
 
   @override
   Widget build(BuildContext context) {
-    wsController.reconnect();
     return Scaffold( // Adicionado Scaffold para uma estrutura de página adequada
       appBar: AppBar(
         title: const Text('Tela Principal', style: TextStyle(color: Colors.white),),
@@ -21,7 +19,7 @@ class HomePage extends GetView<HomePageController> {
         elevation: 0,
         centerTitle: true,
         actions: [
-          // Statusconectionwithwebsocket(webSocketService: controller.webSocketService, webSocketSubscription: controller.webSocketSubscription),
+          StatusConnectionWithWebSocket(),
         ]
       ),
       body: Center(
@@ -39,7 +37,7 @@ class HomePage extends GetView<HomePageController> {
               backgroundColor: Colors.blue.shade700,
               child: IconButton(
                 icon: const Icon(Icons.scanner, color: Colors.white, size: 40),
-                onPressed: controller.goToDocumentoPage,
+                onPressed: (){},
                 tooltip: 'Abrir scanner de Documento',
               ),
             ),
@@ -54,7 +52,7 @@ class HomePage extends GetView<HomePageController> {
               backgroundColor: Colors.blue.shade700,
               child: IconButton(
                 icon: const Icon(Icons.qr_code_scanner, color: Colors.white, size: 40),
-                onPressed: controller.goToQrScannerPage,
+                onPressed: (){},
                 tooltip: 'Abrir scanner de QR Code',
               ),
             ),

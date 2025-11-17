@@ -1,53 +1,83 @@
 import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:webcam_doc/controllers/web_socket_controller.dart';
 
 class HomePageController extends GetxController {
   late final WebSocketController ws;
-  StreamSubscription? webSocketSubscription;
+  StreamSubscription? sub;
 
   @override
   void onInit() {
     super.onInit();
-    _connectAndListen();
-  }
-
-  void _connectAndListen() {
     ws = Get.find<WebSocketController>();
-    webSocketSubscription = ws.messages.listen((dynamic message) {
-      if (message == null) return;
-      try {
-        List<Map<String, dynamic>> response = message;
-        var data = response.firstWhere((element) => element.containsKey("to") &&
-          (element.containsValue("QR-CODE-SCAN") || element.containsValue("SCANNER-DOCUMENTO")));
-        print(data);
-        final String? event = data['event'];
-        if (event == 'QR-CODE-SCAN') {
-          ws.messages.clear();
-          Get.toNamed('/qr-code-scanner');
-        } else if (event == 'SCANNER-DOCUMENTO') {
-          ws.messages.clear();
-          Get.toNamed('/documento');
-        }
-      } catch (e) {
-        debugPrint('Erro ao processar a mensagem: $e');
-      }
-    });
-  }
+    _listenWebSocket();
 
-  void goToDocumentoPage() {
-    Get.toNamed('/documento');
-  }
-
-  void goToQrScannerPage() {
-    Get.toNamed('/qr-code-scanner');
+    debugPrint("HomePageController ON INIT");
   }
 
   @override
   void onClose() {
-    webSocketSubscription?.cancel();
+    sub?.cancel();
     super.onClose();
+  }
+
+  void _listenWebSocket() {
+    sub = ws.messages.listen((raw) {
+      if (raw == null) return;
+
+      /// CASO 1 — Servidor enviou vários eventos juntos
+      if (raw is List) {
+        for (var item in raw) {
+          if (item is Map<String, dynamic>) {
+            _process(item);
+          }
+        }
+        return;
+      }
+
+      /// CASO 2 — Servidor enviou apenas um evento
+      if (raw is Map<String, dynamic>) {
+        _process(raw as Map<String, dynamic>);
+      }
+    });
+  }
+
+  void _process(Map<String, dynamic> event) {
+    final device = ws.deviceName;
+
+    // Se existe "to" e não é para mim → ignora
+    if (event["to"] != null && event["to"] != device) {
+      return;
+    }
+
+    final eventName = event["event"];
+    if (eventName == null) return;
+
+    debugPrint("Evento recebido na Home: $event");
+
+    switch (eventName) {
+      case "SCANNER-DOCUMENTO":
+        _goToDocumentScanner();
+        break;
+      case "QR-CODE-SCAN":
+        _goToQRScanner();
+        break;
+      case "ACTIVE_CLIENTS_UPDATE":
+        debugPrint("Clientes ativos atualizados");
+        break;
+    }
+  }
+
+  void _goToDocumentScanner() {
+    debugPrint(">>> Navegando para DOCUMENTO <<<");
+    ws.messages.clear(); // limpar fila de eventos
+    Get.toNamed('/documento');
+  }
+
+  void _goToQRScanner() {
+    debugPrint(">>> Navegando para QR CODE <<<");
+    ws.messages.clear(); // limpar fila de eventos
+    Get.toNamed('/qr-code-scanner');
   }
 }
