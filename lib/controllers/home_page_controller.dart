@@ -58,9 +58,11 @@ class HomePageController extends GetxController {
 
     switch (eventName) {
       case "SCANNER-DOCUMENTO":
+        ws.toSend = event["from"];
         _goToDocumentScanner();
         break;
       case "QR-CODE-SCAN":
+        ws.toSend = event["from"];
         _goToQRScanner();
         break;
       case "ACTIVE_CLIENTS_UPDATE":

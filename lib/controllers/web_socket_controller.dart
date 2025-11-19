@@ -6,6 +6,7 @@ import '../services/web_socket_service.dart';
 
 class WebSocketController extends GetxController {
   final String deviceName;
+  late String toSend;
   late final WebSocketService _webSocketService;
 
   final isConnected = false.obs;

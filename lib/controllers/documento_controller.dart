@@ -37,7 +37,7 @@ class DocumentoController extends GetxController {
   }
 
   void _listenWebSocket() {
-    print("=== LISTEN WEBSOCKET ===");
+    debugPrint("=== LISTEN WEBSOCKET ===");
     sub = ws.messages.listen((raw) {
       if (raw is List) {
         for (var item in raw) {
@@ -138,11 +138,12 @@ class DocumentoController extends GetxController {
 
       final message = MassegeModel(
         from: ws.deviceName,
-        to: 'patient_add_page',
-        event: 'CUSTOM_EVENT',
+        to: ws.toSend ?? 'GR_PAGE_ATTENDANCE',
+        event: 'SCANNER-DOCUMENTO',
         data: dados.toJson(),   // <-- NÃO JSON STRING! Envie direto
       );
       ws.sendMessage(message);
+      debugPrint('Dados do paciente: ${dados.toJson()}');
       Future.delayed(const Duration(seconds: 1), () => Get.back());
     } finally {
       await recognizer.close();
